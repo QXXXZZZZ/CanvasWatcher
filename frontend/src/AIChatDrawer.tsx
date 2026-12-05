@@ -4,6 +4,11 @@ import { withBasePath } from "./publicPath";
 import { useDrawerFocus } from "./useDrawerFocus";
 import { ChatMarkdown } from "./ChatMarkdown";
 import { chatErrorMessage, parseChatResponse } from "./chatResponse";
+import {
+  formatConversationDate,
+  parseConversationList,
+  type ConversationSummary,
+} from "./chatHistory";
 import "katex/dist/katex.min.css";
 
 type Confirmation = {
@@ -47,23 +52,89 @@ export function AIChatDrawer({
   const [items, setItems] = useState<ChatItem[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [view, setView] = useState<"chat" | "history">("chat");
+  const [conversations, setConversations] = useState<ConversationSummary[]>([]);
+  const [historyState, setHistoryState] = useState<"idle" | "loading" | "error">("idle");
+  const [historyError, setHistoryError] = useState("");
+  const [deleting, setDeleting] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState("");
+  const historyLoaded = useRef(false);
+  const historyList = useRef<HTMLDivElement>(null);
+  const loadToken = useRef(0);
+  async function loadConversation(id: string) {
+    const token = ++loadToken.current;
+    try {
+      const value = await api<{ messages: ChatItem[] }>(
+        `/api/ai/chat/conversations/${encodeURIComponent(id)}`,
+      );
+      if (token === loadToken.current) setItems(value.messages);
+    } catch {
+      if (token !== loadToken.current) return;
+      localStorage.removeItem(STORAGE_KEY);
+      setConversation(null);
+      setItems([]);
+    }
+  }
+  async function refreshHistory() {
+    if (!historyLoaded.current) setHistoryState("loading");
+    try {
+      setConversations(parseConversationList(await api<unknown>("/api/ai/chat/conversations")));
+      historyLoaded.current = true;
+      setHistoryState("idle");
+    } catch (error) {
+      setHistoryError(error instanceof Error ? error.message : "Chat history could not be loaded.");
+      setHistoryState("error");
+    }
+  }
   useEffect(() => {
-    if (!conversation) return;
-    void api<{ messages: ChatItem[] }>(
-      `/api/ai/chat/conversations/${conversation}`,
-    )
-      .then((value) => setItems(value.messages))
-      .catch(() => {
-        localStorage.removeItem(STORAGE_KEY);
-        setConversation(null);
-      });
+    if (conversation) void loadConversation(conversation);
   }, []);
   useEffect(() => {
-    if (open) end.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
-  }, [open, items, busy]);
+    if (open && view === "chat") end.current?.scrollIntoView({ behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  }, [open, items, busy, view]);
+  useEffect(() => {
+    if (open && view === "history") historyList.current?.focus();
+  }, [open, view]);
+  function toggleHistory() {
+    if (view === "history") {
+      setView("chat");
+      composer.current?.focus();
+      return;
+    }
+    setView("history");
+    void refreshHistory();
+  }
+  function openConversation(id: string) {
+    setView("chat");
+    composer.current?.focus();
+    if (id === conversation) return;
+    localStorage.setItem(STORAGE_KEY, id);
+    setConversation(id);
+    setItems([]);
+    void loadConversation(id);
+  }
+  async function removeConversation(row: ConversationSummary) {
+    if (deleting || !window.confirm(`Delete "${row.title}"? This cannot be undone.`)) return;
+    setDeleting(row.id);
+    setDeleteError("");
+    try {
+      await api<null>(
+        `/api/ai/chat/conversations/${encodeURIComponent(row.id)}`,
+        { method: "DELETE" },
+      );
+      if (row.id === conversation) reset();
+    } catch (error) {
+      setDeleteError(error instanceof Error ? error.message : "The chat could not be deleted.");
+    } finally {
+      setDeleting(null);
+    }
+    await refreshHistory();
+  }
   async function send() {
     const content = input.trim();
     if (!content || busy) return;
+    setView("chat");
+    loadToken.current++;
     setInput("");
     setItems((old) => [...old, { role: "user", content }]);
     setBusy(true);
@@ -126,6 +197,7 @@ export function AIChatDrawer({
       ]);
     } finally {
       setBusy(false);
+      if (historyLoaded.current) void refreshHistory();
     }
   }
   async function resolve(card: Confirmation, action: "confirm" | "cancel") {
@@ -174,9 +246,15 @@ export function AIChatDrawer({
     }
   }
   function reset() {
+    loadToken.current++;
     localStorage.removeItem(STORAGE_KEY);
     setConversation(null);
     setItems([]);
+  }
+  function startNewChat() {
+    reset();
+    setView("chat");
+    composer.current?.focus();
   }
   if (!open) return null;
   return (
@@ -198,8 +276,17 @@ export function AIChatDrawer({
           <div className="chat-head-actions">
             <button
               className="ghost"
-              onClick={reset}
-              disabled={busy || !items.length}
+              onClick={toggleHistory}
+              disabled={busy}
+              aria-pressed={view === "history"}
+              aria-controls="ai-chat-panel"
+            >
+              History
+            </button>
+            <button
+              className="ghost"
+              onClick={startNewChat}
+              disabled={busy || (!items.length && view === "chat")}
             >
               New chat
             </button>
@@ -216,32 +303,99 @@ export function AIChatDrawer({
           Ask about courses, tasks, files, changes, Today, Timeline, or your
           calendar. Changes always require confirmation.
         </p>
-        <div className="chat-history" aria-live="polite">
-          {!items.length ? (
-            <div className="chat-empty">
-              <strong>What do you need to know?</strong>
-              <span>
-                I will use local Academic Watcher evidence instead of guessing.
-              </span>
-            </div>
-          ) : (
-            items.map((item, index) => (
-              <ChatRow
-                key={item.id ?? index}
-                item={item}
-                resolve={resolve}
-                disabled={busy}
-              />
-            ))
-          )}
-          {busy ? (
-            <div className="chat-working">
-              <span className="button-spinner" />
-              Working with your local data…
-            </div>
-          ) : null}
-          <div ref={end} />
-        </div>
+        {view === "history" ? (
+          <div
+            id="ai-chat-panel"
+            className="chat-history chat-past"
+            ref={historyList}
+            tabIndex={-1}
+            role="region"
+            aria-label="Past chats"
+            aria-busy={historyState === "loading"}
+          >
+            {deleteError ? (
+              <p className="chat-past-error" role="alert">{deleteError}</p>
+            ) : null}
+            {historyState === "loading" ? (
+              <div className="chat-working" role="status">
+                <span className="button-spinner" />
+                Loading past chats…
+              </div>
+            ) : historyState === "error" ? (
+              <div className="chat-past-error" role="alert">
+                <p>{historyError || "Chat history could not be loaded."}</p>
+                <button className="secondary" onClick={() => void refreshHistory()}>
+                  Retry
+                </button>
+              </div>
+            ) : !conversations.length ? (
+              <div className="chat-empty">
+                <strong>No past chats yet.</strong>
+              </div>
+            ) : (
+              <ul className="chat-past-list">
+                {conversations.map((row) => {
+                  const current = row.id === conversation;
+                  const when = formatConversationDate(row.updated_at);
+                  return (
+                    <li key={row.id} className={current ? "current" : undefined}>
+                      <button
+                        className="chat-past-open"
+                        aria-current={current ? "true" : undefined}
+                        onClick={() => openConversation(row.id)}
+                      >
+                        <strong>{row.title}</strong>
+                        <small>
+                          {current ? "Current · " : ""}
+                          {when ? (
+                            <time dateTime={row.updated_at ?? undefined}>{when}</time>
+                          ) : null}
+                          {when ? " · " : ""}
+                          {row.message_count} {row.message_count === 1 ? "message" : "messages"}
+                        </small>
+                      </button>
+                      <button
+                        className="ghost chat-past-delete"
+                        aria-label={`Delete chat: ${row.title}`}
+                        disabled={deleting !== null}
+                        onClick={() => void removeConversation(row)}
+                      >
+                        {deleting === row.id ? "Deleting…" : "Delete"}
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        ) : (
+          <div id="ai-chat-panel" className="chat-history" aria-live="polite">
+            {!items.length ? (
+              <div className="chat-empty">
+                <strong>What do you need to know?</strong>
+                <span>
+                  I will use local Academic Watcher evidence instead of guessing.
+                </span>
+              </div>
+            ) : (
+              items.map((item, index) => (
+                <ChatRow
+                  key={item.id ?? index}
+                  item={item}
+                  resolve={resolve}
+                  disabled={busy}
+                />
+              ))
+            )}
+            {busy ? (
+              <div className="chat-working">
+                <span className="button-spinner" />
+                Working with your local data…
+              </div>
+            ) : null}
+            <div ref={end} />
+          </div>
+        )}
         <div className="chat-composer">
           <textarea
             ref={composer}

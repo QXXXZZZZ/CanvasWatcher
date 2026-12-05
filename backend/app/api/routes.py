@@ -77,7 +77,9 @@ from app.schemas import (
     WorkHeartbeatIn,
 )
 from app.services.ai_chat import chat as run_ai_chat
+from app.services.ai_chat import delete_conversation as delete_ai_chat_conversation
 from app.services.ai_chat import history as ai_chat_history
+from app.services.ai_chat import list_conversations as list_ai_chat_conversations
 from app.services.ai_chat import resolve_confirmation
 from app.services.ai_settings import (
     ai_probe_secrets,
@@ -140,7 +142,7 @@ NOTIFICATION_BANNER_LEVELS = {"important", "critical"}
 
 @router.get("/health")
 def health() -> dict[str, str]:
-    return {"status": "ok", "version": "0.7.2"}
+    return {"status": "ok", "version": "0.7.3"}
 
 
 def _course_label_fields(value: Course, *, name_key: str = "course_name") -> dict[str, str]:
@@ -1402,10 +1404,23 @@ async def ai_chat(
     return await run_ai_chat(db, payload, settings)
 
 
+@router.get("/ai/chat/conversations")
+def get_ai_chat_conversations(db: Session = Depends(get_db)):
+    return {"conversations": list_ai_chat_conversations(db)}
+
+
 @router.get("/ai/chat/conversations/{conversation_id}")
 def get_ai_chat_history(conversation_id: str, db: Session = Depends(get_db)):
     try:
         return {"conversation_id": conversation_id, "messages": ai_chat_history(db, conversation_id)}
+    except LookupError as error:
+        raise HTTPException(404, {"code": "CONVERSATION_NOT_FOUND", "message": str(error)}) from error
+
+
+@router.delete("/ai/chat/conversations/{conversation_id}", status_code=204)
+def delete_ai_chat_history(conversation_id: str, db: Session = Depends(get_db)):
+    try:
+        delete_ai_chat_conversation(db, conversation_id)
     except LookupError as error:
         raise HTTPException(404, {"code": "CONVERSATION_NOT_FOUND", "message": str(error)}) from error
 

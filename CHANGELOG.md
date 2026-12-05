@@ -16,6 +16,18 @@
 - 加入通用 Linux 部署模板；域名、管理员身份、凭据、数据库与服务器专属配置须由部署者提供。预览版尚未自动化全新多用户实例的首位管理员初始化。
 - 将仓库 README 拆为英文和中文两份。
 
+## v0.7.3
+
+### 中文
+
+- AI Chat 历史记录：在抽屉中点击 History 即可重新打开或删除过去的对话；当前对话会被标记，删除当前对话会开始新对话。
+- 新增 `GET /api/ai/chat/conversations`（按最近活动排序，最多 50 条）与 `DELETE /api/ai/chat/conversations/{id}`（同时删除消息与待确认操作）。
+
+### English
+
+- AI Chat history: reopen or delete past conversations from the History button in the drawer. The current conversation is marked; deleting it starts a new chat.
+- Added `GET /api/ai/chat/conversations` (newest activity first, at most 50) and `DELETE /api/ai/chat/conversations/{id}` (also removes its messages and pending confirmations).
+
 ## v0.7.2
 
 ### 中文

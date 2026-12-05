@@ -146,6 +146,80 @@
 .chat-empty strong {
   color: #e8ede5;
 }
+.chat-past:focus-visible {
+  outline: 3px solid #9bc75f;
+  outline-offset: -3px;
+}
+.chat-past-list {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chat-past-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: #1c221c;
+}
+.chat-past-list li:hover {
+  border-color: #667465;
+}
+.chat-past-list li.current {
+  border-color: #65794d;
+  background: #222b1f;
+}
+.chat-past-open {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  min-height: var(--control);
+  padding: 10px 6px 10px 14px;
+  border-radius: 12px 0 0 12px;
+  background: transparent;
+  text-align: left;
+}
+.chat-past-open strong {
+  overflow: hidden;
+  color: #e8ede5;
+  font-size: 15px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.chat-past-open small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.chat-past-open[aria-current="true"] small {
+  color: var(--lime);
+}
+.chat-past-delete {
+  margin-right: 6px;
+  font-size: 14px;
+}
+.chat-past-delete:not(:disabled):hover {
+  color: var(--red);
+}
+.chat-past-error {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #73413b;
+  border-radius: 12px;
+  background: #2a1d1b;
+  color: var(--red);
+  font-size: 14px;
+}
+.chat-past-error p {
+  margin: 0;
+}
 .chat-bubble {
   min-width: 0;
   max-width: 88%;

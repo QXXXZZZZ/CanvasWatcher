@@ -2,7 +2,7 @@
 
 For the multi-user preview, install the launcher with `--backend https://watcher.example.com/watcher --origin https://watcher.example.com`, replacing the example domain with the deployed HTTPS site. This direct mode does not create an SSH tunnel. The same desktop must have Playwright Chromium installed; browser passwords and MFA remain on the provider's official pages.
 
-Host component for Academic Watcher v0.7.2. It is not a Docker service and must run on the same desktop as the browser. See the [bilingual deployment guide](../DEPLOYMENT.md) for setup from the repository root.
+Host component for Academic Watcher v0.7.3. It is not a Docker service and must run on the same desktop as the browser. See the [bilingual deployment guide](../DEPLOYMENT.md) for setup from the repository root.
 
 ## Windows one-click launcher
 

@@ -84,6 +84,7 @@ function sample(path: string): unknown | undefined {
   if (route === "/api/auth/canvas/status") return { configured: false, auth_mode: null, credential_state: "AUTH_REQUIRED", source_health: "NOT_CONFIGURED", verified: false, verified_at: null, account_id: null, account_display_name: null, expires_at: null, days_remaining: null, expiration_state: "unknown", expiration_source: null };
   if (route === "/api/auth/broker/configuration") return { available: false };
   if (route === "/api/settings/ai") return { provider: "disabled", providers: [], needs_provider_selection: true, base_url: "", model_id: "", credential_loaded: false, connected_to_live_ai: false, calendar_chat_ready: false, chat_ready: false };
+  if (route === "/api/ai/chat/conversations") return { conversations: [] };
   if (route === "/api/integrations/google-calendar/status") return { configured: false, state: "NOT_CONFIGURED", connected_account: null, scopes: [], last_successful_sync: null, last_error: null, calendars: [] };
   if (route === "/api/sync/status") return { running: false, last_success_at: null, last_error: null };
   return undefined;
